@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ルーブ・ゴールドバーグ チェーン プランナー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background:#0f0a1e; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+  .glass { background:rgba(255,255,255,0.06); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.1); }
+  .chain-card { animation: slideIn 0.3s ease; position: relative; }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-20px)} to{opacity:1;transform:translateX(0)} }
+  .connector { border-left: 3px dashed rgba(167,139,250,0.4); margin-left: 24px; padding-left: 16px; padding-top: 4px; padding-bottom: 4px; }
+  .arrow-down { text-align:center; color:#a78bfa; font-size:1.2rem; margin-left:20px; }
+  .card-inner { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:12px; }
+  .card-inner:focus-within { border-color:rgba(167,139,250,0.5); }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+  .goal-card { animation: bounce 2s ease-in-out infinite; }
+  .card-num { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:0.75rem; flex-shrink:0; }
+  .template-btn { transition:all 0.2s; }
+  .template-btn:hover { transform:translateY(-1px); }
+  ::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-thumb{background:#444;border-radius:2px}
+  .fav-item { animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  textarea { resize:vertical; }
+</style>
+</head>
+<body class="min-h-screen text-white">
+<div class="max-w-lg mx-auto px-4 py-8">
+  <!-- Header -->
+  <div class="text-center mb-6">
+    <h1 class="text-3xl font-bold mb-1">⚙️ バカバカしい</h1>
+    <h2 class="text-xl font-bold text-purple-400 mb-1">原因連鎖プランナー</h2>
+    <p class="text-gray-500 text-sm">究極の無駄を設計しよう</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="flex gap-3 mb-5">
+    <div class="glass rounded-xl p-3 flex-1 text-center">
+      <div class="text-xs text-gray-500">チェーン数</div>
+      <div id="chainCount" class="text-xl font-bold text-purple-400">0</div>
+    </div>
+    <div class="glass rounded-xl p-3 flex-1 text-center">
+      <div class="text-xs text-gray-500">最長記録</div>
+      <div id="bestChain" class="text-xl font-bold text-yellow-400">0</div>
+    </div>
+    <div class="glass rounded-xl p-3 flex-1 text-center">
+      <div class="text-xs text-gray-500">お気に入り</div>
+      <div id="favCount" class="text-xl font-bold text-pink-400">0</div>
+    </div>
+  </div>
+
+  <!-- Goal Input -->
+  <div class="glass rounded-2xl p-4 mb-4">
+    <label class="text-xs text-gray-400 uppercase tracking-wider mb-2 block">🎯 最終目標（何を起こしたい？）</label>
+    <input id="goalInput" type="text" placeholder="例: 猫が餌を食べる" maxlength="40"
+      class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400 text-sm">
+  </div>
+
+  <!-- Template Buttons -->
+  <div class="mb-4">
+    <div class="text-xs text-gray-500 mb-2 uppercase tracking-wider">テンプレート</div>
+    <div class="flex flex-wrap gap-2">
+      <button class="template-btn glass text-xs px-3 py-1.5 rounded-full hover:bg-white/10" onclick="loadTemplate('cat')">🐱 猫に餌を</button>
+      <button class="template-btn glass text-xs px-3 py-1.5 rounded-full hover:bg-white/10" onclick="loadTemplate('toast')">🍞 トーストを</button>
+      <button class="template-btn glass text-xs px-3 py-1.5 rounded-full hover:bg-white/10" onclick="loadTemplate('alarm')">⏰ 目覚ましを</button>
+      <button class="template-btn glass text-xs px-3 py-1.5 rounded-full hover:bg-white/10" onclick="loadTemplate('coffee')">☕ コーヒーを</button>
+    </div>
+  </div>
+
+  <!-- Chain Builder -->
+  <div id="chainContainer" class="mb-4">
+    <!-- Cards rendered here -->
+  </div>
+
+  <!-- Add Step Button -->
+  <button onclick="addStep()" class="w-full glass border border-dashed border-purple-500/50 rounded-2xl py-4 text-sm text-purple-400 hover:bg-purple-900/20 transition-colors mb-4 flex items-center justify-center gap-2">
+    <span class="text-xl">＋</span> ステップを追加
+  </button>
+
+  <!-- Action Buttons -->
+  <div class="grid grid-cols-2 gap-3 mb-6">
+    <button onclick="generateShare()" class="glass border border-white/10 rounded-xl py-3 text-sm font-medium hover:bg-white/10 transition-colors flex items-center justify-center gap-2">
+      📋 テキストコピー
+    </button>
+    <button onclick="saveFavorite()" class="glass border border-pink-500/30 rounded-xl py-3 text-sm font-medium text-pink-400 hover:bg-pink-900/20 transition-colors flex items-center justify-center gap-2">
+      ❤️ お気に入り保存
+    </button>
+  </div>
+
+  <!-- Share Preview -->
+  <div id="sharePreview" class="hidden glass rounded-2xl p-4 mb-4">
+    <div class="flex justify-between items-center mb-2">
+      <span class="text-xs text-gray-400">シェア用テキスト</span>
+      <button onclick="copyShare()" class="text-xs text-purple-400 hover:text-purple-300">コピー</button>
+    </div>
+    <div id="shareText" class="text-xs text-gray-300 whitespace-pre-wrap font-mono leading-relaxed max-h-48 overflow-y-auto"></div>
+  </div>
+
+  <!-- Favorites -->
+  <div id="favSection" class="hidden glass rounded-2xl p-4">
+    <div class="flex justify-between items-center mb-3">
+      <span class="text-sm font-semibold text-gray-300">❤️ お気に入り</span>
+      <button onclick="clearFavorites()" class="text-xs text-gray-500 hover:text-gray-300">全て削除</button>
+    </div>
+    <div id="favList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'rube-goldberg-v1';
+
+let state = {
+  goal: '',
+  steps: [],
+  favorites: [],
+  bestChain: 0
+};
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved) state = { ...state, ...saved };
+  } catch(e) {}
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+const TEMPLATES = {
+  cat: {
+    goal: '猫が餌を食べる',
+    steps: [
+      '目覚まし時計が鳴る',
+      'びっくりした飼い主が飛び起きる',
+      '飼い主が冷蔵庫にぶつかる',
+      '振動で冷蔵庫の上の本が落ちる',
+      '本が猫のおもちゃを押し出す',
+      'おもちゃが転がって猫の餌入れにぶつかる',
+      '餌入れが傾いて餌がこぼれる',
+    ]
+  },
+  toast: {
+    goal: 'トーストが焼ける',
+    steps: [
+      '強風が吹く',
+      '窓が開いて風が室内に入る',
+      'テーブルのろうそくが倒れる',
+      '炎がパンを焼き始める',
+      'スプリンクラーが作動する',
+      '水でパンが濡れる',
+      '濡れたパンが電子レンジに入る（なぜか）',
+    ]
+  },
+  alarm: {
+    goal: '目覚まし時計を止める',
+    steps: [
+      '鶏が朝鳴く',
+      '鳴き声に驚いたネコが飛び上がる',
+      'ネコが棚の上の本を倒す',
+      '本がドミノ倒しになる',
+      '最後のドミノがハンマーを倒す',
+      'ハンマーがバネを押す',
+      'バネが目覚ましのボタンを押す',
+    ]
+  },
+  coffee: {
+    goal: 'コーヒーを飲む',
+    steps: [
+      '太陽が昇る',
+      '光でソーラーパネルが発電する',
+      'モーターが回る',
+      'モーターが棒を動かす',
+      '棒がコーヒー豆を砕く',
+      '粉がドリッパーに落ちる',
+      'お湯が自動で注がれる',
+    ]
+  }
+};
+
+function loadTemplate(key) {
+  const t = TEMPLATES[key];
+  document.getElementById('goalInput').value = t.goal;
+  state.goal = t.goal;
+  state.steps = t.steps.map((s, i) => ({ id: Date.now() + i, text: s }));
+  saveState();
+  renderChain();
+  updateStats();
+}
+
+function addStep() {
+  state.steps.push({ id: Date.now(), text: '' });
+  saveState();
+  renderChain();
+  updateStats();
+  // Focus new input
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('.step-input');
+    if (inputs.length > 0) inputs[inputs.length-1].focus();
+  }, 100);
+}
+
+function removeStep(id) {
+  state.steps = state.steps.filter(s => s.id !== id);
+  saveState();
+  renderChain();
+  updateStats();
+}
+
+function updateStep(id, value) {
+  const step = state.steps.find(s => s.id === id);
+  if (step) { step.text = value; saveState(); }
+}
+
+function moveStep(id, dir) {
+  const idx = state.steps.findIndex(s => s.id === id);
+  if (idx < 0) return;
+  const newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= state.steps.length) return;
+  [state.steps[idx], state.steps[newIdx]] = [state.steps[newIdx], state.steps[idx]];
+  saveState(); renderChain();
+}
+
+const COLORS = ['#a78bfa','#f472b6','#34d399','#fb923c','#60a5fa','#fbbf24','#e879f9','#4ade80'];
+
+function renderChain() {
+  const goal = document.getElementById('goalInput').value || state.goal;
+  const container = document.getElementById('chainContainer');
+  container.innerHTML = '';
+
+  if (state.steps.length === 0 && !goal) {
+    container.innerHTML = '<div class="text-center text-gray-600 py-6 text-sm">まず目標を入力して、ステップを追加しよう</div>';
+    return;
+  }
+
+  // Goal card
+  if (goal) {
+    const goalDiv = document.createElement('div');
+    goalDiv.className = 'chain-card mb-2';
+    goalDiv.innerHTML = `
+      <div class="flex items-center gap-3">
+        <div class="card-num goal-card" style="background:#f472b633; border:2px solid #f472b6; color:#f472b6">🎯</div>
+        <div class="card-inner flex-1">
+          <div class="text-xs text-pink-400 mb-1">最終目標</div>
+          <div class="text-sm font-bold text-white">${goal || '目標未入力'}</div>
+        </div>
+      </div>`;
+    container.appendChild(goalDiv);
+  }
+
+  state.steps.forEach((step, i) => {
+    const color = COLORS[i % COLORS.length];
+    const stepDiv = document.createElement('div');
+    stepDiv.className = 'chain-card';
+
+    const connHtml = i === 0 && !goal ? '' : `<div class="arrow-down" style="color:${color}">↓</div>`;
+
+    stepDiv.innerHTML = `
+      ${connHtml}
+      <div class="flex items-start gap-3">
+        <div class="card-num mt-1" style="background:${color}22; border:2px solid ${color}; color:${color}">${i+1}</div>
+        <div class="card-inner flex-1">
+          <div class="flex justify-between items-start mb-1">
+            <span class="text-xs text-gray-500">ステップ ${i+1}</span>
+            <div class="flex gap-1">
+              <button onclick="moveStep(${step.id},-1)" class="text-xs text-gray-600 hover:text-gray-300 px-1" ${i===0?'disabled':''}>${i===0?'':'↑'}</button>
+              <button onclick="moveStep(${step.id},1)" class="text-xs text-gray-600 hover:text-gray-300 px-1" ${i===state.steps.length-1?'disabled':''}>${i===state.steps.length-1?'':'↓'}</button>
+              <button onclick="removeStep(${step.id})" class="text-xs text-red-500 hover:text-red-400 px-1 ml-1">✕</button>
+            </div>
+          </div>
+          <textarea class="step-input w-full bg-transparent text-sm text-white placeholder-gray-600 focus:outline-none leading-relaxed" rows="1"
+            placeholder="${getPlaceholder(i)}"
+            oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';updateStep(${step.id},this.value)"
+          >${step.text}</textarea>
+        </div>
+      </div>`;
+    container.appendChild(stepDiv);
+  });
+
+  // Auto-resize textareas
+  setTimeout(() => {
+    document.querySelectorAll('.step-input').forEach(ta => {
+      ta.style.height = 'auto';
+      ta.style.height = ta.scrollHeight + 'px';
+    });
+  }, 50);
+}
+
+function getPlaceholder(i) {
+  const placeholders = [
+    'それが引き起こす現象は？',
+    'さらに何が起きる？',
+    'それによって...',
+    'するとどうなる？',
+    'その結果...',
+    'ついに...',
+  ];
+  return placeholders[i % placeholders.length];
+}
+
+function updateStats() {
+  const count = state.steps.length;
+  document.getElementById('chainCount').textContent = count;
+  if (count > state.bestChain) {
+    state.bestChain = count;
+    saveState();
+  }
+  document.getElementById('bestChain').textContent = state.bestChain;
+  document.getElementById('favCount').textContent = state.favorites.length;
+}
+
+function generateShare() {
+  const goal = document.getElementById('goalInput').value || state.goal;
+  const steps = state.steps.filter(s => s.text.trim());
+  if (steps.length === 0) { alert('ステップを入力してください'); return; }
+
+  let text = '⚙️ バカバカしい原因連鎖\n';
+  text += '━━━━━━━━━━━━━━━\n';
+  text += `🎯 目標: ${goal || '???'}\n`;
+  text += '━━━━━━━━━━━━━━━\n';
+  steps.forEach((s, i) => {
+    text += `${i+1}. ${s.text}\n`;
+    if (i < steps.length - 1) text += '　↓\n';
+  });
+  text += '━━━━━━━━━━━━━━━\n';
+  text += `全${steps.length}ステップの壮大な無駄！`;
+
+  document.getElementById('shareText').textContent = text;
+  document.getElementById('sharePreview').classList.remove('hidden');
+}
+
+function copyShare() {
+  const text = document.getElementById('shareText').textContent;
+  navigator.clipboard.writeText(text).then(() => alert('コピーしました！')).catch(() => alert('コピーに失敗しました'));
+}
+
+function saveFavorite() {
+  const goal = document.getElementById('goalInput').value || state.goal;
+  const steps = state.steps.filter(s => s.text.trim());
+  if (steps.length < 2) { alert('最低2つのステップが必要です'); return; }
+  state.favorites.push({
+    id: Date.now(),
+    goal,
+    steps: [...steps],
+    date: new Date().toLocaleDateString('ja-JP'),
+    length: steps.length
+  });
+  if (state.favorites.length > 20) state.favorites.shift();
+  saveState();
+  updateStats();
+  renderFavorites();
+  alert('お気に入りに保存しました！');
+}
+
+function renderFavorites() {
+  const favs = state.favorites;
+  const section = document.getElementById('favSection');
+  if (favs.length === 0) { section.classList.add('hidden'); return; }
+  section.classList.remove('hidden');
+  const list = document.getElementById('favList');
+  list.innerHTML = favs.slice().reverse().map(f => `
+    <div class="fav-item glass rounded-xl p-3 cursor-pointer hover:bg-white/10 transition-colors" onclick="loadFavorite(${f.id})">
+      <div class="flex justify-between items-start">
+        <div class="flex-1">
+          <div class="text-sm font-medium text-pink-300">${f.goal || '目標未設定'}</div>
+          <div class="text-xs text-gray-500 mt-1">${f.length}ステップ · ${f.date}</div>
+        </div>
+        <button onclick="event.stopPropagation();removeFavorite(${f.id})" class="text-xs text-gray-600 hover:text-red-400 ml-2">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function loadFavorite(id) {
+  const fav = state.favorites.find(f => f.id === id);
+  if (!fav) return;
+  document.getElementById('goalInput').value = fav.goal;
+  state.goal = fav.goal;
+  state.steps = fav.steps.map((s, i) => ({ id: Date.now() + i, text: s.text }));
+  saveState(); renderChain(); updateStats();
+}
+
+function removeFavorite(id) {
+  state.favorites = state.favorites.filter(f => f.id !== id);
+  saveState(); updateStats(); renderFavorites();
+}
+
+function clearFavorites() {
+  if (!confirm('全てのお気に入りを削除しますか？')) return;
+  state.favorites = [];
+  saveState(); updateStats(); renderFavorites();
+}
+
+// Goal input handler
+document.getElementById('goalInput').addEventListener('input', function() {
+  state.goal = this.value;
+  saveState();
+  renderChain();
+});
+
+// Init
+loadState();
+if (state.goal) document.getElementById('goalInput').value = state.goal;
+if (state.steps.length === 0 && !state.goal) {
+  // Load default example
+  loadTemplate('cat');
+} else {
+  renderChain();
+  updateStats();
+  renderFavorites();
+}
+</script>
+</body>
+</html>
